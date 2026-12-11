@@ -36,15 +36,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
-import androidx.navigation.NavHost
-import androidx.navigation.NavType
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
 import com.example.shoppingcart.ui.theme.ShoppingCartTheme
+
+import com.example.shoppingcart.ui.ShoppingCartApp
+import com.example.shoppingcart.ui.components.CoffeeItem
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.shoppingcart.ui.viewmodel.ShoppingCartViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -66,103 +64,9 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@Composable
-fun ShoppingCartApp(modifier: Modifier) {
-    val navController = rememberNavController()
 
-    NavHost(
-        navController = navController,
-        startDestination= "home"
-    ) {
-        composable(route = "home") {
-            ShoppingCartScreen(
-                navController = navController,
-                modifier = modifier
-            )
-        }
-        composable(
-            route = "cart/{coffeeCount}/{milkCount}/{totalPrice}",
-            arguments = listOf(
-                navArgument("coffeeCount") {
-                    type = NavType.IntType
-                },
-                navArgument("milkCount") {
-                    type = NavType.IntType
-                },
-                navArgument("totalPrice") {
-                    type = NavType.FloatType
-                }
-            )) {
-            backstackEntry: NavBackStackEntry ->
-            val coffeeCount:Int = backstackEntry.arguments?.getInt("coffeeCount") ?: 0
-            val milkCount:Int = backstackEntry.arguments?.getInt("milkCount") ?: 0
-            val totalPrice:Float = backstackEntry.arguments?.getFloat("totalPrice") ?: 0f
-//            val coffeeCount:String? = backstackEntry.arguments?.getString("coffeeCount")
-//            val milkCount:String? = backstackEntry.arguments?.getString("milkCount")
-//            val totalPrice:String? = backstackEntry.arguments?.getString("totalPrice")
-            CartScreen(
-                navController = navController,
-                modifier = modifier,
-                coffeeCount = coffeeCount,
-                milkCount = milkCount,
-                totalPrice = totalPrice
-            )
-        }
-        composable(route = "info") {
-            InfoScreen(
-                navController = navController,
-                modifier = modifier
-            )
-        }
-    }
-}
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun InfoScreen(
-    navController: NavController,
-    modifier: Modifier
-) {
-    Scaffold(
-        modifier = modifier,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text("Info")
-                },
-                navigationIcon = {
-                    IconButton(
-                        onClick = {
-                            navController.navigateUp()
-                        }
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.primary
-                )
-            )
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text("Shopping Cart Application")
-            Text("Version 1.0")
-            Text("This application demonstrates navigation")
-        }
-    }
 
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -237,11 +141,14 @@ fun CartScreen(
 @Composable
 fun ShoppingCartScreen(
     navController: NavController,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    cartViewModel: ShoppingCartViewModel = viewModel()
 ) {
     var deliveryPrice by remember { mutableDoubleStateOf(0.0) }
-    var coffeeCount by rememberSaveable() { mutableIntStateOf(0) }
-    var milkCount by rememberSaveable() { mutableIntStateOf(0) }
+    //var coffeeCount by rememberSaveable() { mutableIntStateOf(0) }
+    val coffeeCount = cartViewModel.coffeeCount
+    //var milkCount by rememberSaveable() { mutableIntStateOf(0) }
+    val milkCount = cartViewModel.milkCount
     val subtotal = coffeeCount * 5.0 + milkCount * 1.5
     var totalPrice by remember { mutableDoubleStateOf(0.0) }
 
@@ -325,13 +232,16 @@ fun ShoppingCartScreen(
             CoffeeItem(
                 coffeeCount = coffeeCount,
                 onCoffeeCountChange = { newCount ->
-                    coffeeCount = newCount
+                    //coffeeCount = newCount
+                    //cartViewModel.coffeeCount = newCount
+                    cartViewModel.changeCoffeeCount(newCount)
                 }
             )
             MilkItem(
                 milkCount = milkCount,
                 onMilkCountChange = { newCount ->
-                    milkCount = newCount
+                    //milkCount = newCount
+                    cartViewModel.milkCount = newCount
                 }
             )
             Text("Ostoskorin välisumma: %.2f e".format(subtotal))
@@ -344,8 +254,12 @@ fun ShoppingCartScreen(
             Text("Toimitus: %.2f e".format(deliveryPrice))
             Button(
                 onClick = {
-                    coffeeCount = 0
-                    milkCount = 0
+                    //coffeeCount = 0
+                    //cartViewModel.coffeeCount = 0
+                    //cartViewModel.changeCoffeeCount(0)
+                    cartViewModel.clearCart()
+                    //milkCount = 0
+                    cartViewModel.milkCount = 0
                 }
             ) {
                 Text("Tyhjennä ostoskori")
@@ -437,36 +351,7 @@ fun DeliverySelector(
         }
     }
 }
-@Composable
-fun CoffeeItem(
-    coffeeCount : Int, onCoffeeCountChange: (Int) -> Unit
-) {
-//    var count by remember {
-//        mutableIntStateOf(0)
-//    }
 
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text("Kahvi 5,00e")
-        Text("Määrä: $coffeeCount")
-        Button( onClick = {
-            onCoffeeCountChange(coffeeCount + 1)})
-            //count++
-        {
-            Text("+")
-        }
-        Button( onClick = {
-            onCoffeeCountChange(coffeeCount - 1)
-        },
-            enabled = coffeeCount > 0)
-        //count++
-        {
-            Text("-")
-        }
-    }
-}
 @Composable
 fun MilkItem(
     milkCount : Int, onMilkCountChange: (Int) -> Unit
