@@ -8,12 +8,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -24,6 +29,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
@@ -42,6 +49,7 @@ import com.example.shoppingcart.ui.theme.ShoppingCartTheme
 import com.example.shoppingcart.ui.ShoppingCartApp
 import com.example.shoppingcart.ui.components.CoffeeItem
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.shoppingcart.model.Product
 import com.example.shoppingcart.ui.viewmodel.ShoppingCartViewModel
 
 class MainActivity : ComponentActivity() {
@@ -58,28 +66,49 @@ class MainActivity : ComponentActivity() {
 //                        name = "Android",
 //                        modifier = Modifier.padding(innerPadding)
 //                    )
-                }
-//            }
+//                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ProductCard(
+    product: Product,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(product.title)
+            Text("Price: ${product.price}")
         }
     }
 }
 
 
 
-
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CartScreen(
+    cartViewModel: ShoppingCartViewModel,
     navController: NavController,
     modifier: Modifier,
-    coffeeCount: Int,
-    milkCount: Int,
-    totalPrice: Float) {
+//    coffeeCount: Int,
+//    milkCount: Int,
+//    totalPrice: Float
+    ) {
 
-    val totalItems: Int = coffeeCount + milkCount
-    val coffeePrice: Double = coffeeCount * 5.0
-    val milkPrice: Double = milkCount * 1.5
+    //val totalItems: Int = coffeeCount + milkCount
+    //val coffeePrice: Double = coffeeCount * 5.0
+    //val milkPrice: Double = milkCount * 1.5
+
+    val coffeeCount = cartViewModel.coffeeCount
+    val milkCount = cartViewModel.milkCount
+    val totalPrice = cartViewModel.totalPrice
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -130,7 +159,14 @@ fun CartScreen(
             ) {
                 Text("Pop back stack")
             }
-            Text("Coffee: $coffeeCount")
+//            Text("Coffee: $coffeeCount")
+            CoffeeItem(
+                price = cartViewModel.coffeePrice,
+                coffeeCount = coffeeCount,
+                onCoffeeCountChange = { newCount ->
+                    cartViewModel.changeCoffeeCount(newCount)
+                }
+            )
             Text("Milk: $milkCount")
             Text("Total price: $totalPrice €")
         }
@@ -142,15 +178,18 @@ fun CartScreen(
 fun ShoppingCartScreen(
     navController: NavController,
     modifier: Modifier = Modifier,
-    cartViewModel: ShoppingCartViewModel = viewModel()
+    cartViewModel: ShoppingCartViewModel
 ) {
-    var deliveryPrice by remember { mutableDoubleStateOf(0.0) }
+    //var deliveryPrice by remember { mutableDoubleStateOf(0.0) }
+    val deliveryPrice = cartViewModel.deliveryPrice
     //var coffeeCount by rememberSaveable() { mutableIntStateOf(0) }
     val coffeeCount = cartViewModel.coffeeCount
     //var milkCount by rememberSaveable() { mutableIntStateOf(0) }
     val milkCount = cartViewModel.milkCount
-    val subtotal = coffeeCount * 5.0 + milkCount * 1.5
-    var totalPrice by remember { mutableDoubleStateOf(0.0) }
+    // val subtotal = coffeeCount * 5.0 + milkCount * 1.5
+    val subtotal = cartViewModel.subtotal
+    //var totalPrice by remember { mutableDoubleStateOf(0.0) }
+    val totalPrice = cartViewModel.totalPrice
 
     var expanded by remember { mutableStateOf(false) }
 
@@ -192,7 +231,8 @@ fun ShoppingCartScreen(
                             onClick = {
                                 expanded = false
                                 navController.navigate(
-                                    "cart/$coffeeCount/$milkCount/$totalPrice"
+//                                    "cart/$coffeeCount/$milkCount/$totalPrice"
+                                    "cart"
                                 )
                             }
                         )
@@ -230,6 +270,7 @@ fun ShoppingCartScreen(
                 style = MaterialTheme.typography.headlineMedium
             )
             CoffeeItem(
+                price = cartViewModel.coffeePrice,
                 coffeeCount = coffeeCount,
                 onCoffeeCountChange = { newCount ->
                     //coffeeCount = newCount
@@ -238,17 +279,20 @@ fun ShoppingCartScreen(
                 }
             )
             MilkItem(
+                price = cartViewModel.milkPrice,
                 milkCount = milkCount,
                 onMilkCountChange = { newCount ->
                     //milkCount = newCount
-                    cartViewModel.milkCount = newCount
+                    cartViewModel.changeMilkCount(newCount)
                 }
             )
             Text("Ostoskorin välisumma: %.2f e".format(subtotal))
 
             DeliverySelector(
-                onDeliveryPriceChange = { newValue ->
-                    deliveryPrice = newValue
+                selectedText = cartViewModel.selectedDelivery,
+                onDeliveryChange = { option ->
+                    //deliveryPrice = newValue
+                    cartViewModel.changeDelivery(option)
                 }
             )
             Text("Toimitus: %.2f e".format(deliveryPrice))
@@ -259,16 +303,19 @@ fun ShoppingCartScreen(
                     //cartViewModel.changeCoffeeCount(0)
                     cartViewModel.clearCart()
                     //milkCount = 0
-                    cartViewModel.milkCount = 0
+                    //cartViewModel.milkCount = 0
                 }
             ) {
                 Text("Tyhjennä ostoskori")
             }
             CalculateTotal(
-                subtotal = subtotal,
-                deliveryPrice = deliveryPrice,
-                onResulChange = { newResult ->
-                    totalPrice = newResult
+//                subtotal = subtotal,
+//                deliveryPrice = deliveryPrice,
+//                onResulChange = { newResult ->
+//                   totalPrice = newResult
+//                }
+                onCalculate = {
+                    cartViewModel.calculateTotal()
                 }
             )
             Text(
@@ -277,10 +324,59 @@ fun ShoppingCartScreen(
             )
             Button(
                 onClick = {
-                    navController.navigate("cart/$coffeeCount/$milkCount/$totalPrice")
+                    navController.navigate(
+//                        "cart/$coffeeCount/$milkCount/$totalPrice"
+                        "cart"
+                    )
                 }
             ) {
                 Text("View shopping cart")
+            }
+            Button(
+                onClick = {
+                    cartViewModel.loadProducts()
+                },
+                enabled = !cartViewModel.isLoading
+            ) {
+                Text("Load products")
+            }
+            //Text(cartViewModel.productInfo)
+            Text("Products: ${cartViewModel.products.size}")
+
+            if(cartViewModel.errorMessage != null) {
+                Text(
+                    text = cartViewModel.errorMessage ?: "",
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+
+            if(cartViewModel.isLoading && cartViewModel.products.isEmpty()) {
+                CircularProgressIndicator()
+            } else {
+
+                PullToRefreshBox(
+                    isRefreshing = cartViewModel.isLoading,
+                    onRefresh = {
+                        cartViewModel.loadProducts()
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+//            cartViewModel.products.forEach { product ->
+//                Text("${product.title}: ${product.price}")
+//            }
+                    LazyColumn(
+                        //weight antoi erroria PullToRefreshBox lisäämisen jälkeen.
+                        //Toimii ilmankin sitä. Syyksi arvelen sitä että
+                        //PullToRefreshBox:sa on jo samanlainen modifier ja
+                        //modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(cartViewModel.products) {product ->
+                        //Text("${product.title}: ${product.price}")
+                        ProductCard(product = product)
+                        }
+                    }
+                }
             }
         }
     }
@@ -288,14 +384,16 @@ fun ShoppingCartScreen(
 
 @Composable
 fun CalculateTotal(
-    subtotal: Double,
-    deliveryPrice: Double,
-    onResulChange: (Double) -> Unit
+    onCalculate: () -> Unit
+//    subtotal: Double,
+//    deliveryPrice: Double,
+//    onResulChange: (Double) -> Unit
 ) {
     Button(
         onClick = {
-            val result = subtotal + deliveryPrice
-            onResulChange(result)
+            //val result = subtotal + deliveryPrice
+            //onResulChange(result)
+            onCalculate()
         }
     ) {
         Text("Laske loppusumma")
@@ -303,14 +401,16 @@ fun CalculateTotal(
 }
 @Composable
 fun DeliverySelector(
-    onDeliveryPriceChange: (Double) -> Unit
+    selectedText: String,
+    onDeliveryChange: (String) -> Unit
 ) {
     var expanded by remember {
         mutableStateOf(false)
     }
-    var selectedText by remember {
-        mutableStateOf("Nouto")
-    }
+//    var selectedText by remember {
+//        mutableStateOf("Nouto")
+//    }
+
     val deliveryOptions = listOf(
         "Nouto",
         "Normaali toimitus",
@@ -336,14 +436,14 @@ fun DeliverySelector(
                         Text(option)
                     },
                     onClick = {
-                        val price = when(option) {
-                            "Nouto"->  0.0
-                            "Normaali toimitus" -> 4.9
-                            "Pikatoimitus" -> 9.9
-                            else -> 0.0
-                        }
-                        onDeliveryPriceChange(price)
-                        selectedText = option
+//                        val price = when(option) {
+//                            "Nouto"->  0.0
+//                            "Normaali toimitus" -> 4.9
+//                            "Pikatoimitus" -> 9.9
+//                            else -> 0.0
+//                        }
+                        onDeliveryChange(option)
+                    //    selectedText = option
                         expanded = false
                     }
                 )
@@ -354,6 +454,7 @@ fun DeliverySelector(
 
 @Composable
 fun MilkItem(
+    price: Double,
     milkCount : Int, onMilkCountChange: (Int) -> Unit
 ) {
 //    var count by remember {
@@ -364,7 +465,8 @@ fun MilkItem(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Maito 1,50e")
+        //Text("Maito 1,50e")
+        Text("Maito %.2f e".format(price))
         Text("Määrä: $milkCount")
         Button(onClick = {
             onMilkCountChange(milkCount + 1)

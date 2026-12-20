@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun CoffeeItem(
+    price: Double,
     coffeeCount : Int, onCoffeeCountChange: (Int) -> Unit
 ) {
 //    var count by remember {
@@ -20,7 +21,8 @@ fun CoffeeItem(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Kahvi 5,00e")
+        //Text("Kahvi 5,00e")
+        Text("Kahvi %.2f e".format(price))
         Text("Määrä: $coffeeCount")
         Button( onClick = {
             onCoffeeCountChange(coffeeCount + 1)})

@@ -18,10 +18,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import com.example.shoppingcart.ui.viewmodel.ShoppingCartViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InfoScreen(
+    cartViewModel: ShoppingCartViewModel,
     navController: NavController,
     modifier: Modifier
 ) {
